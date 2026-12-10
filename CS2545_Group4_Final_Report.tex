@@ -1,0 +1,561 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage[authoryear,round]{natbib}
+
+\setstretch{1.12}
+\setlist[itemize]{topsep=0.35em,itemsep=0.2em}
+\setlist[enumerate]{topsep=0.35em,itemsep=0.25em}
+
+\title{CS 2545 Final Project\\
+\large The Impact of Post-training on Data Contamination\\
+\normalsize Written summary, discussion questions, and annotated bibliography}
+\author{Mukhilkanna B.\ and Rishikesan P.\\
+Group 4 \quad CS 2545 \quad Instructor: Ariel Hamlin}
+\date{December 15, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This report is a three-pass reading, in the sense of Keshav, of Kocyigit and Yildirim's controlled study of benchmark leakage through pre-training, supervised fine-tuning, and reinforcement learning.
+Muhammed Yusuf Kocyigit (Boston University) and Caglar Yildirim (Northeastern University) posted the paper in January 2026 (arXiv:2601.06103).
+Yildirim is the faculty author for the interview described below.
+The first pass fixes what kind of paper this is and what it claims.
+The second pass checks those claims against the figures.
+The third pass asks which assumptions the figures do not test.
+The annotated bibliography has six papers, all earlier than this one.
+Professor Hamlin approved that cut.
+The papers that would have come after this one are replaced by open problems from a conversation with Professor Yildirim.
+\end{abstract}
+
+\section{Summary of the Paper}
+
+\subsection{First pass}
+
+Keshav's first pass asks for five things, and they are easy to answer from the title, the abstract, the introduction, and the last section.
+
+The paper is a measurement paper.
+It is a controlled experiment, not a new training method and not a detector.
+The context is the line of work that injects a benchmark into training on purpose and then measures how much the score moves.
+The contributions are three patterns: a leak can look gone after more clean pre-training, supervised fine-tuning and reinforcement learning bring it back in different ways, and model size widens that split.
+The writing is clear.
+The research questions are stated before the results, and each result has a figure that is about one comparison.
+The assumptions are also stated, which is the main correctness question, and they are strict enough that the third pass has something to push on.
+The rest of this summary is the second and third pass.
+
+\subsection{Background and motivation}
+\label{sec:background}
+
+A benchmark is only a test if the model has not already trained on the questions.
+Public sets such as GSM8K and MBPP sit on the web, and pre-training eats the web, so some leakage is expected.
+The practical question is how much that leakage moves the number people actually quote.
+
+The class lectures describe a contribution as a bit flip.
+Name the assumption that prior work is standing on, then say what should replace it.
+The assumption here is easy to miss because it sounds like good news.
+If you keep training on clean data, the gap between a contaminated model and a clean twin shrinks toward zero, and it is tempting to treat that closed gap as the end of the story.
+Audits written in that spirit score the model at the end of pre-training and stop.
+
+Kocyigit and Yildirim argue that this is the wrong place to stop.
+People do not use a raw pre-trained model.
+They use a model that has been through post-training, either supervised fine-tuning (SFT) or some form of reinforcement learning.
+A gap that has closed can open again once that second stage runs, even when the post-training data itself is clean.
+The leak was hidden, not erased.
+That is the flip.
+
+The literature graph from class is a useful way to see how wide the flip is.
+A paper should sit with its neighbors on most design axes and move on the axis that matters.
+Table~\ref{tab:axes} is that graph for this paper.
+The neighbors already knew how to inject a leak and compare a contaminated run with a clean one.
+What they had not done was read the gap again after the two post-training methods that produce the models people deploy, on generative models above a billion parameters.
+
+\begin{table}[t]
+\centering
+\caption{Design axes for this paper. The first three stay with prior contamination studies. The last two are the flip.}
+\label{tab:axes}
+\small
+\begin{tabular}{@{}p{1.55in}p{2.15in}p{2.15in}@{}}
+\toprule
+Axis & Held fixed & What changes \\
+\midrule
+Kind of study &
+Controlled injection, contaminated run against a matched clean run &
+Same idea \\
+What is leaked &
+Benchmark items, with answers, mixed into training text &
+Same idea, here GSM8K and MBPP \\
+Second test &
+Ask whether a gain shows up on data that was not injected &
+GSMPlus for math, HumanEval for code \\
+When the gap is read &
+At the end of pre-training &
+Again after SFT, and again after GRPO \\
+Post-training &
+Absent, or SFT on small BERT-style models &
+SFT versus GRPO, from 0.5B to 4B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The nearest neighbor is Kocyigit et al.\ on machine translation \citep{kocyigit2025}.
+Same lead author, same habit of injecting a leak on purpose, and the same worry that a higher score might be real skill rather than a spoiled test.
+That paper already shows that continued training changes how large the inflation looks, and that a later, uncontaminated test set is the right check on whether the gain transferred.
+It never runs SFT against reinforcement learning, and it never asks what happens when the pre-training gap has already faded and you then post-train.
+Jiang et al.\ train GPT-2 from scratch with a planted leak and also stop at the pre-trained model \citep{jiang2024}.
+Magar and Schwartz do continue into fine-tuning, but on BERT, and on classification rather than math or code \citep{magar2022}.
+Chu et al.\ compare SFT with reinforcement learning and conclude that SFT memorizes while RL generalizes, but they are not studying contamination at all \citep{chu2025}.
+The open slot is the combination: both post-training methods, both tasks, models past a billion parameters, and a leak that has been given a long clean stretch in which to fade.
+
+The authors pose three questions.
+Does post-training make the overestimate worse or better?
+Does the answer depend on SFT versus reinforcement learning?
+Does model size change it?
+
+\subsection{Major contributions}
+
+The abstract lists three patterns.
+Each one answers one of those questions, and each one is a single comparison.
+
+\paragraph{A closed pre-training gap does not mean the leak is gone.}
+On Qwen2.5-1.5B, accuracy on GSM8K and pass@1 on MBPP jump when the copies are inserted, then fall back toward the clean twin as clean tokens continue (Figure~2).
+The code spike is larger than the math spike, and both settle.
+Across the four models, the base checkpoint that remains after the full 25 billion tokens shows little consistent inflation from five copies.
+After SFT or GRPO, the gap is above two points for every model on both benchmarks, except Qwen2.5-0.5B with SFT on GSM8K, and it reaches about four points for that smallest Qwen model (Figures~3 and~4).
+The post-training data did not contain the test sets.
+The information was still in the model, and task-specific training pulled it back up.
+SFT usually opens a larger gap than GRPO.
+The small Qwen model is the exception: there GRPO opens the larger gap, and it also raises the absolute score more than SFT does.
+
+\paragraph{SFT inflates the leaked test. GRPO also moves the twin test.}
+A higher score on GSM8K could mean the leaked items were simply good practice.
+The authors check that by scoring the same models on a second benchmark that was never inserted.
+For math the second set is GSMPlus, built by editing GSM8K items.
+For code it is HumanEval, formatted like MBPP.
+In the plot of leaked-test gap against twin-test gap (Figure~5), base models sit near the origin.
+SFT moves them sideways: the leaked-test gap grows, and the twin-test gap stays about where it was.
+That is overestimation.
+GRPO moves them diagonally: the leaked-test gap grows, and a smaller gap appears on the twin test as well.
+The authors read the diagonal as a generalizable benefit, and they suspect two causes at once.
+The leaked items are carefully written, and they were inserted in the same prompt format used at evaluation.
+The pattern shows up for both math and code.
+Figure~4 only includes the larger models for code, because the smaller base models were too noisy to read.
+
+\paragraph{Scale pushes SFT and GRPO in opposite directions.}
+They define a contamination-gap difference on the math pair (Equations~1 and~2).
+For a model and a training recipe, take the contaminated-minus-clean gap on GSM8K and subtract the same gap on GSMPlus.
+A positive value means the leak helps the leaked test more than the twin test.
+For the base models and for SFT, that difference grows with size.
+For GRPO it shrinks, and at the larger sizes it goes negative, which means the twin-test gap is the bigger of the two (Figure~6).
+Bigger SFT models get better at cashing in the leak as a GSM8K score.
+Bigger GRPO models turn more of it into something that also shows up on GSMPlus.
+This is the same direction as Chu et al., measured here as a contamination effect rather than as an out-of-distribution rule change.
+It is a math result only.
+The paper does not draw the same size plot for code.
+
+\subsection{Summary of methodologies}
+
+The design is a twin study.
+Start from the same checkpoint, run the same extended pre-training twice, and let the only difference be whether the test items were inserted.
+Any later gap is then attributed to those items.
+Figure~1 of the paper is that pipeline: extended pre-training, then a separate SFT run and a separate GRPO run, then the comparison.
+
+Full from-scratch pre-training was out of reach, so they continue training existing base models for 25 billion tokens.
+The mix is about 14.9 billion tokens of FineWeb-Edu, 6.5 billion of OpenMath-Instruct, and 3.6 billion of CodeParrot (Table~1).
+They tried a web-only mix first.
+Math and code scores fell enough that the comparison would have been hard to interpret, so the task-specific data is there on purpose.
+The learning rate is a short warmup and then a small constant, on the idea that these checkpoints are already near the end of a normal pre-training schedule.
+
+The models are Qwen2.5 at 0.5B and 1.5B and Gemma3 at 1B and 4B.
+They are the non-instruction-tuned checkpoints, so an earlier fine-tune is not already mixed into the starting point.
+They were chosen because they are competent at math and code and because those base weights exist.
+
+The leak is five copies of the GSM8K test set and five copies of the MBPP test set, written in the evaluation prompt, and scattered through the first 2 billion tokens of the contaminated mix.
+The remaining 23 billion tokens are clean.
+On the Qwen2.5-1.5B run plotted over time, that insertion falls inside the first 500 steps.
+The clean twin sees the same 25 billion tokens without those test sets.
+Five copies, placed early in this continued run, is the entire contamination condition.
+They cite their own translation study for the claim that putting the leak late, if it is done carefully, does not automatically inflate scores more than spreading it through the whole corpus \citep{kocyigit2025}.
+The long clean tail is there so the fade has time to happen.
+
+Post-training is clean.
+SFT and GRPO are separate runs, so they do not contaminate each other, and both are stopped after about the same number of updates.
+SFT trains on the GSM8K or MBPP training split.
+The loss is on the reasoning trace and the answer.
+The question tokens are masked.
+The prompt is ``Let's think step by step,'' followed by the worked solution and ``The answer is\ldots''
+GRPO is group relative policy optimization with rule-based rewards, for one epoch, with sixteen sampled answers per question and 8-bit AdamW.
+For math, a correct integer answer is worth 2 points, and smaller rewards pay for producing an integer and for matching an XML reasoning format.
+For code, the main reward is the fraction of unit tests passed, again scaled to 2, with small bonuses for type hints and for short programs.
+Neither post-training set is the test set.
+
+Evaluation is zero-shot through the LM Evaluation Harness, with prompts adjusted so the base scores sit near the published numbers for these models.
+Math answers are parsed with math-verify, because a base model can be right and still fail a brittle string match.
+The evaluation prompt is the question plus ``Let's think step by step.''
+They avoid few-shot examples because those examples would themselves be a kind of contamination.
+
+The uncertainty they plot is a 95\% interval on the contaminated-minus-clean difference.
+Each accuracy has a standard error from the test-set size, the two errors are combined under an independence assumption, and the half-width is 1.96 times that combined error.
+Appendix~C says these bars cover evaluation noise only.
+They do not cover a second training seed.
+
+\subsection{Strengths and weaknesses}
+
+\paragraph{What the authors treat as strengths.}
+The twin removes the usual excuse that the two models were trained differently.
+The leak is followed through the whole pipeline rather than photographed once.
+Two families and two tasks make it harder to dismiss the pattern as a quirk of one checkpoint.
+The twin benchmarks are an attempt to separate a spoiled score from a real gain, which is the question their translation paper had already taught them to ask.
+The post-training data is clean, so the reopened gap is not a second leak.
+They publish intervals, and they say what those intervals leave out.
+Section~5.1 then lists the limits instead of burying them: one leak recipe, models only to 4B, two open families, and rule-based rewards rather than human preferences.
+
+\paragraph{What we would add.}
+The intervals are honest and still too narrow for the claim.
+A two-point gap with one training run can move when the seed changes.
+The paper's own exception, Qwen2.5-0.5B, is a reminder that the ranking of SFT and GRPO is not uniform even inside this study.
+Several of the headline gaps are about the size of that exception.
+
+GSMPlus is a weak ``unseen'' test.
+It is made by editing GSM8K, so a model that memorized GSM8K can look skillful on GSMPlus by staying close to the leaked wording.
+The authors prefer GSMPlus because the difficulty matches.
+That is a real advantage, and it is also the problem.
+A positive GSMPlus gap is consistent with transfer, and it is consistent with a leak that survived a paraphrase.
+HumanEval is a cleaner split in the sense that it is a different dataset, and a worse one in the sense that its difficulty is not matched to MBPP.
+The diagonal in Figure~5 is the most interesting result in the paper, and it is the one a rewritten test would pressure first.
+
+The clean-start assumption is stronger than the checkpoints can support.
+``Non-instruction-tuned'' rules out an earlier fine-tune.
+It does not rule out a pre-training corpus that already contained math contests.
+Wu et al.\ show that Qwen2.5 can complete popular math benchmarks from a partial prompt, and that RL gains on those benchmarks, including gains from random or wrong rewards, do not hold up on a freshly generated arithmetic set \citep{wu2025}.
+If that is right, the Qwen twins in this paper are both dirty, and GRPO's extra GSMPlus points may be old contamination being put to use.
+Gemma is the half of the experiment Wu's result does not explain.
+The paper reports that the two families mostly agree, which is the right evidence to lean on, and it is reported as a qualitative agreement rather than as a Gemma-only rerun of Figure~6.
+
+The mechanism is still two explanations sharing one result.
+The authors say GRPO may benefit because the leaked items are high quality and because they were written in the evaluation prompt.
+The experiment never turns those knobs separately.
+A leak in a different wording, or a leak of equally clean problems that are not the test, would tell those stories apart.
+Yang et al.\ already showed that paraphrases and translations of GSM8K and HumanEval are enough to inflate scores, and that n-gram filters miss them \citep{yang2023}.
+This paper's leak is the easy case, five verbatim copies.
+The limitation section says so.
+The results should be read as what this easy case does, not as what a web leak does.
+
+Two smaller mismatches are worth keeping in view.
+GRPO is trained to emit XML reasoning tags, and the reported evaluation asks for ``Let's think step by step.''
+The metric is still answer accuracy, so a format reward does not automatically create the gap, but the training prompt and the test prompt are not the same object.
+And the scale plot is math only.
+The sentence ``larger models widen the split'' is a GSM8K-versus-GSMPlus sentence.
+
+\paragraph{Implicit assumptions.}
+Reading the paper for what it needs to be true, rather than for what it labels as a limitation:
+extended pre-training at a small learning rate stands in for the end of real pre-training;
+five verbatim copies are a meaningful leak;
+the starting weights and the twin tests are clean, especially for Qwen;
+GSMPlus measures the same skill as GSM8K;
+equal update counts make SFT and GRPO comparable even though their objectives and prompts differ;
+and one seed per cell is enough once the test-set interval is drawn.
+None of these is absurd.
+The fade-then-return result only needs the first two, plus the twin construction, and that result is the one we trust most.
+The claim that GRPO converts a leak into skill needs the rest, and that is the claim we trust least.
+
+\subsection{Open problems}
+\label{sec:open}
+
+Keshav's second pass asks for the open problems the authors name.
+The third pass asks for the ones they leave implicit.
+Professor Hamlin also asked us to replace the follow-on papers in the bibliography with problems that come out of a conversation with the Northeastern author.
+Those three jobs are separated below.
+The meeting notes are the part that has to come from Professor Yildirim himself.
+
+\paragraph{Named by the authors.}
+Section~5.1 and the closing paragraph name a short list, and they rank it.
+The experiment is one setting: five copies, injected so that a long clean tail follows, verbatim rather than paraphrased or spread through a from-scratch run.
+Real leakage can be any of those other things, and they do not claim the curves would match.
+The models stop at 4B and at two open families.
+Larger proprietary models, other architectures, and preference methods such as RLHF could behave differently.
+The RL they run is one epoch of rule-based GRPO, while production post-training is longer and stacks several stages.
+The future work they put first is a larger-scale rerun.
+The future work they put second is what happens when the RL stage gets longer and more complicated.
+They also note that their size trends are ``local'' and may be mixed signals.
+That is a more cautious sentence than Figure~6 looks on its own.
+
+\paragraph{What we would add, before the interview.}
+The detection problem is the one that changes practice.
+If a pre-training audit can come back clean while the deployed model is not, then the audit has to run on the model that ships.
+The paper shows that such a miss is possible inside this setup.
+It does not give a test that would catch it in a model whose training data nobody is allowed to rewind.
+A second seed, a twin test that is not a rewrite of GSM8K, and a leak that is paraphrased rather than copied are the three measurements that would tell us whether the diagonal in Figure~5 is skill.
+Wu et al.\ make the Qwen starting point a question rather than a given, and a Gemma-only cut of the scale plot would answer it without any new training recipe.
+
+\paragraph{Three problems we are taking to Professor Yildirim.}
+The assignment's follow-on citations are replaced by at least three open problems identified in that conversation.
+These are the three we are asking him to rank, because they are the ones the paper leaves open and the ones our reading keeps hitting.
+\begin{enumerate}
+\item How should a leak be injected if the goal is to resemble the web, rather than to give the fade the best chance of happening?
+Five verbatim copies in the evaluation prompt are interpretable.
+They are also the setting where memorization is easiest and where GRPO's prompt match is built in.
+\item Does the GRPO gain on GSMPlus survive a test that is not derived from GSM8K, and does it survive on Gemma alone if Qwen's pre-training corpus was already contaminated?
+\item Once post-training is a long stack of SFT, preference tuning, and RL, which stage is the one that resurfaces a hidden leak, and is there a check a lab can run on the finished model that does not require a clean twin?
+\end{enumerate}
+
+\paragraph{Questions for the interview.}
+Professor Hamlin asked us to use the meeting for the open problems, for the follow-on work he actually wants to see, and for research more generally.
+The questions we are asking:
+\begin{enumerate}
+\item Which open problem in Section~5.1 do you think is the one a follow-up has to answer first, and what result would change your mind about the SFT versus GRPO split?
+\item How much of the GRPO transfer do you attribute to the leaked items being high-quality practice, and how much to their being written in the evaluation prompt?
+\item Wu et al.\ argue that Qwen2.5's math benchmarks may already be contaminated, and that RL gains on those sets are unreliable.
+Does that change how you read the Qwen half of this paper?
+\item What would you want measured in a larger rerun that this paper could not afford?
+\item Away from this paper: how do you decide a project is finished, and what do you wish you had known about research when you started?
+\end{enumerate}
+
+\paragraph{Notes from the meeting.}
+This paragraph is filled in after the conversation, in our own words: which of the three problems Professor Yildirim ranked highest, what follow-on experiment he described, and what he said about doing research beyond this paper.
+It should not be written until that conversation has happened.
+
+\subsection{Reflection}
+
+This is an effective paper for the question it actually asks.
+The question is narrow, the twin makes the comparison readable, and the three figures do three different jobs.
+Figure~2 is the fade.
+Figures~3 and~4 are the return.
+Figure~5 is the split between a spoiled score and a possible real gain.
+Figure~6 is the size trend.
+A reader who only had the abstract would miss the exception on the smallest Qwen model and would miss how much of Figure~5 depends on GSMPlus being a rewrite.
+A reader who has the figures can reconstruct the argument, which is the standard the third pass sets.
+We can.
+
+The impact is on where an audit belongs.
+A lab that scores contamination on the base checkpoint, sees a small gap, and ships the post-trained model has done the measurement this paper says is the misleading one.
+That matters because the number on the model card is the post-trained number.
+The paper also gives a reason to stop treating ``SFT memorizes, RL generalizes'' as a slogan from Chu et al.\ and start asking whether RL's extra generalization is partly leaked test data being put to work.
+Those are useful corrections even if every gap in the paper moved by a point under a second seed.
+
+It is less effective as a description of contamination in the wild.
+One recipe, two families, a 4B ceiling, a single seed, and a twin test built from the leaked test are a lot of distance from a frontier training run.
+The authors say this in Section~5.1.
+The reflection we would add is about which sentence to believe.
+``Continued clean training hides a leak that post-training can resurface'' is supported by the twins and does not need GSMPlus.
+``GRPO turns that leak into transferable skill, and larger models do so more'' needs GSMPlus, needs the clean-start assumption, and needs a size trend estimated from four points.
+The first sentence should change how people audit.
+The second sentence should be treated as a hypothesis the next experiment has to try to break.
+
+The research questions it raises are the three in Section~\ref{sec:open}, plus one the paper is quieter about.
+If a leaked test set is also high-quality training data, then a gain on a fresh test is both good training and a spoiled comparison.
+Deciding which of those a lab is allowed to count is no longer a measurement question.
+It is a question about what a leaderboard is for.
+
+\section{Discussion Questions}
+
+The discussion lecture asks for questions of content first, then questions of novelty, and for questions that are not yes-or-no.
+A skeptic should be able to answer each of these from the figures.
+We have an answer in mind for each, and we should not give it before the class does.
+
+\begin{enumerate}
+\item Figure~2 shows the GSM8K and MBPP gaps closing after the leak, and Figures~3 and~4 show them opening after post-training.
+What would those plots have to look like before you believed the model had actually forgotten the test items, rather than stored them somewhere the pre-training score cannot see?
+
+\item In Figure~5, SFT moves sideways and GRPO moves up as well as sideways.
+The authors read the upward move as skill that transferred.
+GSMPlus is an edit of GSM8K.
+What other reading of that upward move fits the same points, and which extra measurement would separate the two readings?
+
+\item The bars in Figures~3 and~4 are 95\% intervals on the test set.
+Each recipe was trained once.
+Appendix~C says a different seed is not in those bars.
+Which gaps would you still quote if a second run came out two points lower, and which claims would you drop?
+
+\item The leak in this experiment is five verbatim copies in the evaluation prompt.
+Yang et al.\ show that paraphrases of GSM8K and HumanEval already move scores, and that string matching misses them.
+If this study were rerun with paraphrases instead of copies, which of the three findings would you expect to survive, and which one is a guess?
+
+\item Chu et al.\ say SFT memorizes and RL generalizes, on tasks that were never a leaked public benchmark.
+Figure~6 agrees with that direction for math.
+Does Figure~6 test their claim, or a narrower claim about this one leak?
+What result would you accept as evidence that the two claims are the same claim?
+\end{enumerate}
+
+\section{Annotated Bibliography}
+\label{sec:bib}
+
+The written assignment asks for at least ten related papers, at least three from before the focal paper and three from after it.
+Professor Hamlin approved a reduction of four, for a total of six.
+The three that would have been later papers are replaced by the open problems in Section~\ref{sec:open}, which we are taking to Professor Yildirim.
+The six below are all earlier than January 2026.
+They are the papers this one is arguing with: three contamination studies, the SFT-versus-RL paper it uses as a mechanism, the paraphrase result that bounds its leak, and the Qwen result that pressures its starting point.
+Each note has a short summary and then a comparison with Kocyigit and Yildirim.
+
+\subsection*{Magar and Schwartz (2022)}
+Inbal Magar and Roy Schwartz.
+``Data Contamination: From Memorization to Exploitation.''
+In \emph{Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers)}, pp.~157--165, 2022.
+arXiv:2203.08242.
+
+They pre-train BERT on Wikipedia plus labeled downstream data, then fine-tune, and they separate two effects.
+Memorization is whether the pre-trained model prefers the gold label on items it has seen.
+Exploitation is whether, after fine-tuning, those seen items are classified better than unseen items from the same task.
+Exploitation shows up in some settings and not others.
+A model can memorize a contaminated set and still fail to use it, and both measures depend on how many times the leak was repeated and on model size.
+
+This is the earliest paper in our set that refuses to stop at the pre-training checkpoint.
+Kocyigit and Yildirim inherit that split and then invert its usual order.
+Magar and Schwartz often see memorization without later exploitation.
+The 2026 paper often sees the opposite shape: almost no visible gap at the end of continued pre-training, then a gap after post-training.
+The tasks are also different.
+Magar and Schwartz use classification on BERT.
+The later paper needs generative math and code, models past a billion parameters, a twin benchmark, and an RL condition before its claim is a different claim.
+
+\subsection*{Yang, Chiang, Zheng, Gonzalez, and Stoica (2023)}
+Shuo Yang, Wei-Lin Chiang, Lianmin Zheng, Joseph E.\ Gonzalez, and Ion Stoica.
+``Rethinking Benchmark and Contamination for Language Models with Rephrased Samples.''
+arXiv:2311.04850, 2023.
+
+They show that n-gram decontamination misses simple rewrites.
+A paraphrase or a translation of a test item can pass a string filter and still teach the test.
+A 13B Llama fine-tuned on those rewrites reaches scores on MMLU, GSM8K, and HumanEval that look like a much stronger model, while an overlap check stays quiet.
+An LLM-based filter, applied to public corpora, finds substantial hidden overlap, including on HumanEval, and they also find benchmark rewrites inside synthetic data.
+
+Kocyigit and Yildirim cite this result and then study the leak it does not.
+Their copies are verbatim and written in the evaluation prompt, which is the case a string filter would catch and the case a model should find easiest to memorize.
+Yang et al.\ are the reason the 2026 limitation section cannot treat that choice as a small detail.
+If a paraphrase already inflates GSM8K at fine-tuning time, then the fade-and-return story has only been shown for the cleanest possible leak.
+The two papers agree that a public benchmark is a soft instrument.
+They disagree about which intervention is worth running: a harder filter, or a controlled copy tracked through post-training.
+
+\subsection*{Jiang, Liu, Zhong, Schaeffer, Ouyang, Han, and Koyejo (2024)}
+Minhao Jiang, Ken Ziyu Liu, Ming Zhong, Rylan Schaeffer, Siru Ouyang, Jiawei Han, and Sanmi Koyejo.
+``Investigating Data Contamination for Pre-training Language Models.''
+arXiv:2401.06059, 2024.
+
+They pre-train GPT-2 from scratch and plant evaluation data in two forms.
+Text contamination inserts the inputs.
+Ground-truth contamination inserts the inputs, the prompts, and the answers.
+Ground-truth contamination moves scores more.
+Repeating the leak does not have a simple effect: more copies can help and then hurt, a U-shape rather than a straight line.
+They also argue that the n-gram rules used in model reports are too weak to decide whether a corpus is clean.
+
+This is the from-scratch version of the experiment Kocyigit and Yildirim could not afford.
+It stops where their story starts.
+There is no SFT-versus-RL stage, and no long clean tail after which the gap is measured again.
+The U-shape is the detail we would not drop.
+The 2026 paper uses five copies because that is a definite, modest leak, and Jiang et al.\ suggest that ``five'' is not a neutral choice.
+A different count can change the sign of the effect.
+Their ground-truth condition is also the closer match to the 2026 leak, since the test items are inserted with the evaluation prompt and the answers, not as bare questions.
+
+\subsection*{Chu, Zhai, Yang, Tong, Xie, Schuurmans, Le, Levine, and Ma (2025)}
+Tianzhe Chu, Yuexiang Zhai, Jihan Yang, Shengbang Tong, Saining Xie, Dale Schuurmans, Quoc V.\ Le, Sergey Levine, and Yi Ma.
+``SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training.''
+arXiv:2501.17161, 2025.
+
+They compare SFT and RL on two families of tasks, a card-game arithmetic problem (GeneralPoints) and a navigation environment (V-IRL), in text and in vision.
+RL trained with an outcome reward improves accuracy on held-out rules and on held-out visual variants.
+SFT tends to fit the training condition and drop on those variants.
+They also find that SFT is still useful as a first stage, because it stabilizes the output format that later RL needs.
+The tasks are constructed.
+They are not public benchmarks that might have leaked into pre-training.
+
+Kocyigit and Yildirim take the slogan and put it inside a contamination experiment.
+Figure~6 is their version of it: as models get larger, SFT's extra gain stays on GSM8K, and GRPO's extra gain shows up more on GSMPlus.
+The analogy is only as good as that mapping.
+Chu et al.\ change a rule or a visual condition.
+Kocyigit and Yildirim change nothing about the task except whether the test items were in pre-training, and their ``out of distribution'' set is an edit of the leaked one.
+Agreement in direction is not the same result.
+Chu et al.\ also never have a clean twin, because contamination is not their variable.
+The 2026 paper is the one that asks whether RL's generalization includes generalizing from a leak.
+
+\subsection*{Kocyigit, Briakou, Deutsch, Luo, Cherry, and Freitag (2025)}
+Muhammed Yusuf Kocyigit, Eleftheria Briakou, Daniel Deutsch, Jiaming Luo, Colin Cherry, and Markus Freitag.
+``Overestimation in LLM Evaluation: A Controlled Large-Scale Study on Data Contamination's Impact on Machine Translation.''
+In \emph{Proceedings of the 42nd International Conference on Machine Learning}, 2025.
+arXiv:2501.18771.
+
+This is the nearest neighbor, and it is the same lead author.
+They start from a decontaminated translation setup and insert WMT test data into training at different times, frequencies, and formats, at 1B and 8B.
+Contaminating both the source and the target, in a prompted format, inflates BLEU no matter when the leak arrives or how often it is seen.
+The inflation is about 2.5 times larger at 8B than at 1B, up to about 30 BLEU.
+Source-only or target-only leaks are smaller and less consistent.
+They then score a later, uncontaminated WMT set, to ask whether the gain was real translation ability or a spoiled test.
+It is a pre-training study.
+There is no SFT and no RL.
+
+The 2026 paper keeps the twin, the worry about overestimation, and the second-test check, and moves them to math and code.
+The sentence it is flipping comes from this earlier result.
+If continued training and a careful leak schedule can shrink the apparent inflation, a reader of the 2025 paper could conclude that a small gap at the end of pre-training means the leak has been handled.
+The 2026 Figures~2 through~4 are the answer to that reading.
+The gap can be small and the leak can still be available to post-training.
+The second-test idea also gets stricter and weaker at the same time.
+WMT 2024 is a genuinely later test set.
+GSMPlus is a rewrite of the leaked set.
+On scale, the 2025 paper is the one with the large, clean size effect.
+The 2026 size plot is four models and one task, and it splits by post-training method instead of reporting a single inflation that grows.
+
+\subsection*{Wu, Zhang, Dong, Xi, Zhao, Jin, Fan, Zhou, Lv, Zhang, Fu, Liu, Zhang, and Zhang (2025)}
+Mingqi Wu, Zhihao Zhang, Qiaole Dong, Zhiheng Xi, Jun Zhao, Senjie Jin, Xiaoran Fan, Yuhao Zhou, Huijie Lv, Ming Zhang, Yanwei Fu, Qin Liu, Songyang Zhang, and Qi Zhang.
+``Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination.''
+arXiv:2507.10532, 2025.
+
+Several RL papers reported math gains on Qwen2.5 from little supervision, and some reported gains from random or incorrect rewards.
+Those gains showed up on MATH-500, AMC, and AIME, and they often failed to appear on other model families.
+Wu et al.\ argue that Qwen2.5's web pre-training left it able to complete those benchmarks from a partial prompt, which they treat as evidence of contamination.
+On a synthetic arithmetic set they generate so that it cannot have leaked, only accurate rewards produce steady gains past the base model's performance.
+Random or wrong rewards do not.
+They ask future RL papers to use an uncontaminated test and more than one model family.
+
+This paper is not cited by Kocyigit and Yildirim, and it is the one that most directly threatens their Qwen results.
+Both papers end at the same uncomfortable place: an RL gain on a Qwen math benchmark is hard to read.
+Wu et al.\ get there by showing that the benchmark may already have been in pre-training, and that even a nonsense reward can look like reasoning until the test is fresh.
+Kocyigit and Yildirim get there by inserting the leak themselves and watching GRPO pick up points on GSMPlus.
+If Wu et al.\ are right about Qwen2.5, the ``clean'' Qwen twin was not clean, and part of the diagonal in Figure~5 could be GRPO using contamination that predates the experiment.
+The Gemma models are the control Wu et al.\ did not run.
+A writeup of the 2026 paper that does not separate the two families is softer than this citation allows.
+
+\begin{thebibliography}{99}
+
+\bibitem[Kocyigit and Yildirim(2026)]{kocyigit2026}
+Muhammed Yusuf Kocyigit and Caglar Yildirim.
+The Impact of Post-training on Data Contamination.
+arXiv:2601.06103, January 2026.
+
+\bibitem[Magar and Schwartz(2022)]{magar2022}
+Inbal Magar and Roy Schwartz.
+Data Contamination: From Memorization to Exploitation.
+\emph{Proceedings of ACL (Volume 2: Short Papers)}, pp.~157--165, 2022.
+arXiv:2203.08242.
+
+\bibitem[Yang et al.(2023)]{yang2023}
+Shuo Yang, Wei-Lin Chiang, Lianmin Zheng, Joseph E. Gonzalez, and Ion Stoica.
+Rethinking Benchmark and Contamination for Language Models with Rephrased Samples.
+arXiv:2311.04850, 2023.
+
+\bibitem[Jiang et al.(2024)]{jiang2024}
+Minhao Jiang, Ken Ziyu Liu, Ming Zhong, Rylan Schaeffer, Siru Ouyang, Jiawei Han, and Sanmi Koyejo.
+Investigating Data Contamination for Pre-training Language Models.
+arXiv:2401.06059, 2024.
+
+\bibitem[Chu et al.(2025)]{chu2025}
+Tianzhe Chu, Yuexiang Zhai, Jihan Yang, Shengbang Tong, Saining Xie, Dale Schuurmans, Quoc V. Le, Sergey Levine, and Yi Ma.
+SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training.
+arXiv:2501.17161, 2025.
+
+\bibitem[Kocyigit et al.(2025)]{kocyigit2025}
+Muhammed Yusuf Kocyigit, Eleftheria Briakou, Daniel Deutsch, Jiaming Luo, Colin Cherry, and Markus Freitag.
+Overestimation in LLM Evaluation: A Controlled Large-Scale Study on Data Contamination's Impact on Machine Translation.
+\emph{Proceedings of ICML}, 2025.
+arXiv:2501.18771.
+
+\bibitem[Wu et al.(2025)]{wu2025}
+Mingqi Wu, Zhihao Zhang, Qiaole Dong, Zhiheng Xi, Jun Zhao, Senjie Jin, Xiaoran Fan, Yuhao Zhou, Huijie Lv, Ming Zhang, Yanwei Fu, Qin Liu, Songyang Zhang, and Qi Zhang.
+Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination.
+arXiv:2507.10532, 2025.
+
+\end{thebibliography}
+
+\end{document}
