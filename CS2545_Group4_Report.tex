@@ -4,8 +4,7 @@
 \usepackage{setspace}
 \usepackage{enumitem}
 \usepackage{indentfirst}
-\usepackage{needspace}
-\usepackage[authoryear,round]{natbib}
+\usepackage[numbers,square]{natbib}
 \usepackage[hidelinks]{hyperref}
 
 \setstretch{1.08}
@@ -14,7 +13,7 @@
 
 \title{The Impact of Post-training on Data Contamination\\
 \large CS 2545 Final Project}
-\author{Mukhilkanna B.\ and Rishikesan P.\\
+\author{Mukhilkanna Balakumar\ and Rishikesan Purushothaman\\
 Group 4, Instructor: Ariel Hamlin}
 \date{December 15, 2026}
 
@@ -25,13 +24,13 @@ Group 4, Instructor: Ariel Hamlin}
 
 A model that has seen a benchmark question during training can get credit for solving it on the test. GSM8K math problems and MBPP programming problems are both public, so either can turn up in the web data used to train a language model. The hard case is a leak that looks as if it has worn off. After enough training on fresh data, a model that saw the test questions may score about the same as one that missed them. What happens when both models are then fine-tuned for the task?
 
-\citet{kocyigit2026} follow that question from continued pre-training through two kinds of post-training, supervised fine-tuning (SFT) and reinforcement learning (RL). Earlier experiments had already tracked leaked examples through fine-tuning on BERT \citep{magar2022} or through pre-training on GPT-2 \citep{jiang2024}. The closest comparison is the lead author's earlier work on translation, which measured how a leak affected scores on both the exposed test and a later test \citep{kocyigit2025}. The new study asks whether SFT and RL bring back the same advantage, how much of it carries over to other problems, and whether the answer changes with model size.
+Kocyigit and Yildirim~\cite{kocyigit2026} follow that question from continued pre-training through two kinds of post-training, supervised fine-tuning (SFT) and reinforcement learning (RL). Earlier experiments had already tracked leaked examples through fine-tuning on BERT~\cite{magar2022} or through pre-training on GPT-2~\cite{jiang2024}. The closest comparison is the lead author's earlier work on translation, which measured how a leak affected scores on both the exposed test and a later test~\cite{kocyigit2025}. The new study asks whether SFT and RL bring back the same advantage, how much of it carries over to other problems, and whether the answer changes with model size.
 
 \section{Major contributions}
 
 In Figure~2 of the paper, Qwen2.5-1.5B pulls ahead of its clean counterpart when the test items enter training. The spike is larger on code than on math. By the end of continued pre-training, the two models score about the same again. After post-training, a gap reappears even though neither model saw the test items during that stage. On GSM8K, the smallest Qwen model gains about four percentage points from the leak under group relative policy optimization (GRPO), the RL method used here. Gemma3-4B gains about one point under GRPO (Figure~3). The coding results vary more. On MBPP, Qwen2.5-1.5B has its largest gap under SFT, about 12.5 points, while Gemma3-4B has its largest gap under GRPO, about 12 points (Figure~4). Only those two models are shown for code because the smaller models' scores were too noisy.
 
-The second benchmark for each task helps distinguish a higher score on familiar questions from a gain that carries over. On math, all four GRPO models have a positive contaminated-minus-clean gap on GSMPlus, while the SFT gaps cluster around zero or below. On code, Gemma3-4B gains about 3.5 points on HumanEval even under SFT (Figure~5). That matters for the comparison with \citet{chu2025}, who found that RL generalized better than SFT on their reasoning tasks. Here the distinction is clearer for math than for code.
+The second benchmark for each task helps distinguish a higher score on familiar questions from a gain that carries over. On math, all four GRPO models have a positive contaminated-minus-clean gap on GSMPlus, while the SFT gaps cluster around zero or below. On code, Gemma3-4B gains about 3.5 points on HumanEval even under SFT (Figure~5). That matters for the comparison with Chu et al.~\cite{chu2025}, who found that RL generalized better than SFT on their reasoning tasks. Here the distinction is clearer for math than for code.
 
 Figure~6 subtracts the GSMPlus gap from the GSM8K gap. A positive value means the leak helped more on the exposed test. For SFT this difference increases across the four sizes. For GRPO it drops below zero at the two larger sizes. The base-model line falls sharply and then rises. With four checkpoints drawn from two families, it is hard to tell how much of the pattern comes from size alone.
 
@@ -47,7 +46,7 @@ The paired checkpoints make the central result convincing. If we had seen only t
 
 GSMPlus is a reasonable way to keep math difficulty comparable, but a model might solve an edited question by recognizing its GSM8K original. We would want to see the GRPO advantage on independently written math questions before calling it a gain in reasoning. HumanEval gives the authors an independent test for code, though its difficulty is less closely matched to MBPP.
 
-The authors acknowledge that five verbatim copies cover only one kind of leak. Reworded questions can also inflate scores and escape a string-matching filter \citep{yang2023}. Prior exposure is another uncertainty. \citet{wu2025} found evidence of memorization on other public math benchmarks in the Qwen2.5 family. Both runs here inherit the same checkpoint, so any earlier exposure is shared. What remains open is whether five more copies would have the same effect on a model encountering those questions for the first time.
+The authors acknowledge that five verbatim copies cover only one kind of leak. Reworded questions can also inflate scores and escape a string-matching filter~\cite{yang2023}. Prior exposure is another uncertainty. Wu et al.~\cite{wu2025} found evidence of memorization on other public math benchmarks in the Qwen2.5 family. Both runs here inherit the same checkpoint, so any earlier exposure is shared. What remains open is whether five more copies would have the same effect on a model encountering those questions for the first time.
 
 \section{Open problems}
 \label{sec:open}
@@ -72,7 +71,7 @@ We are less convinced that GRPO turns a leak into a general reasoning skill. Fig
 \begin{enumerate}
 \interlinepenalty=10000
 \item \emph{What makes leaked benchmark questions difficult to remove from training data, even when the original questions are public?}
-\par\nopagebreak A lab can search for the original wording and still miss a translation or a worked solution that restates the question. \citet{yang2023} found that training on rewrites could raise test scores even when an n-gram filter missed the overlap.
+\par\nopagebreak A lab can search for the original wording and still miss a translation or a worked solution that restates the question. Yang et al.~\cite{yang2023} found that training on rewrites could raise test scores even when an n-gram filter missed the overlap.
 
 \item \emph{When is it worth giving up comparability with older GSM8K scores to use a fresh or live math benchmark?}
 \par\nopagebreak We would keep GSM8K for comparisons with earlier models. If a lab claims its model has become better at math, we would give more weight to problems written after training ended, especially when it is unclear whether GSM8K was in the training set.
@@ -89,51 +88,8 @@ We are less convinced that GRPO turns a leak into a general reasoning skill. Fig
 
 \renewcommand{\bibsection}{\section{Annotated bibliography}
 \noindent Professor Hamlin approved six related papers for our group, with three open problems from the faculty interview in Section~\ref{sec:open}.}
-\setlength{\bibhang}{0pt}
 \setlength{\bibsep}{0.85em}
-\begin{thebibliography}{99}
-
-\bibitem[Kocyigit and Yildirim(2026)]{kocyigit2026}
-\textit{Paper reviewed.} Muhammed Yusuf Kocyigit and Caglar Yildirim (2026).
-\href{https://arxiv.org/abs/2601.06103}{\emph{The Impact of Post-training on Data Contamination}}. arXiv:2601.06103.
-
-\bibitem[Magar and Schwartz(2022)]{magar2022}
-Inbal Magar and Roy Schwartz (2022).
-\href{https://arxiv.org/abs/2203.08242}{\emph{Data Contamination: From Memorization to Exploitation}}. \emph{ACL}, pp.~157--165.
-\par\smallskip They pre-train BERT on Wikipedia and labeled task data, then fine-tune it for classification. A model can remember the label for an item it saw during pre-training without gaining an accuracy advantage on that item after fine-tuning.
-\par\smallskip Magar and Schwartz often see memorization without later exploitation. Kocyigit and Yildirim see almost no gap at the end of continued pre-training, then a gap after post-training.
-
-\bibitem[Yang et al.(2023)]{yang2023}
-Shuo Yang, Wei-Lin Chiang, Lianmin Zheng, Joseph E.\ Gonzalez, and Ion Stoica (2023).
-\href{https://arxiv.org/abs/2311.04850}{\emph{Rethinking Benchmark and Contamination for Language Models with Rephrased Samples}}. arXiv:2311.04850.
-\par\smallskip Fine-tuning on rewritten test items raises scores on benchmarks including GSM8K and HumanEval. An n-gram overlap check can miss those rewrites even when the model benefits from them.
-\par\smallskip Our paper cites this result and then studies the easier leak, verbatim copies written in the evaluation prompt. A string filter would catch those.
-
-\bibitem[Jiang et al.(2024)]{jiang2024}
-Minhao Jiang, Ken Ziyu Liu, Ming Zhong, Rylan Schaeffer, Siru Ouyang, Jiawei Han, and Sanmi Koyejo (2024).
-\href{https://arxiv.org/abs/2401.06059}{\emph{Investigating Data Contamination for Pre-training Language Models}}. arXiv:2401.06059.
-\par\smallskip They train GPT-2 from scratch and add test inputs either alone or with prompts and answers. Including the answers generally raises scores more. On several tasks, scores rise with the first few repetitions and fall when the same items appear too often.
-\par\smallskip This is the from-scratch version of the experiment our paper could not afford, and it stops before SFT and RL. Our paper uses exactly five copies, and Jiang et al.\ suggest that the count can change the result.
-
-\bibitem[Chu et al.(2025)]{chu2025}
-Tianzhe Chu, Yuexiang Zhai, Jihan Yang, Shengbang Tong, Saining Xie, Dale Schuurmans, Quoc V.\ Le, Sergey Levine, and Yi Ma (2025).
-\href{https://arxiv.org/abs/2501.17161}{\emph{SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training}}. arXiv:2501.17161.
-\par\smallskip They compare SFT and RL on a card-game arithmetic task and a navigation task. When the rules or visual conditions change at test time, RL holds up better than SFT.
-\par\smallskip Chu et al.\ change a rule or a visual condition. The 2026 paper is the one that asks whether RL's generalization includes generalizing from a leak.
-
-\needspace{11\baselineskip}
-\bibitem[Kocyigit et al.(2025)]{kocyigit2025}
-Muhammed Yusuf Kocyigit, Eleftheria Briakou, Daniel Deutsch, Jiaming Luo, Colin Cherry, and Markus Freitag (2025).
-\href{https://arxiv.org/abs/2501.18771}{\emph{Overestimation in LLM Evaluation: A Controlled Large-Scale Study on Data Contamination's Impact on Machine Translation}}. \emph{ICML}.
-\par\smallskip They insert translation test data into pre-training at different times, frequencies, and formats. When the leak contains both sides of a translation pair, score inflation reaches about 30 BLEU points on the 8B model. They also evaluate on a later WMT test set to see whether the improvement carries over.
-\par\smallskip Our paper keeps the twin and the second-test check, then moves them to math and code and adds post-training. The second test here is also stronger than GSMPlus, because WMT 2024 is a later set, not a rewrite of the leaked one.
-
-\bibitem[Wu et al.(2025)]{wu2025}
-Mingqi Wu, Zhihao Zhang, Qiaole Dong, Zhiheng Xi, Jun Zhao, Senjie Jin, Xiaoran Fan, Yuhao Zhou, Huijie Lv, Ming Zhang, Yanwei Fu, Qin Liu, Songyang Zhang, and Qi Zhang (2025).
-\href{https://arxiv.org/abs/2507.10532}{\emph{Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination}}. arXiv:2507.10532.
-\par\smallskip Some Qwen2.5 models can complete public math benchmark questions from partial prompts. On freshly generated arithmetic problems, correct rewards produce steady gains while random or incorrect rewards give inconsistent results.
-\par\smallskip ``Non-instruction-tuned'' only rules out an earlier fine-tune. It does not mean the pre-training corpus was clean. Gemma is the part of the study Wu et al.\ do not speak to.
-
-\end{thebibliography}
+\bibliographystyle{plain}
+\bibliography{refs}
 
 \end{document}

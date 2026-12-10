@@ -1,0 +1,64 @@
+@misc{kocyigit2026,
+  author = {Muhammed Yusuf Kocyigit and Caglar Yildirim},
+  title = {{The Impact of Post-training on Data Contamination}},
+  howpublished = {\href{https://arxiv.org/abs/2601.06103}{arXiv:2601.06103}},
+  year = {2026},
+  note = {Paper reviewed.}
+}
+
+@inproceedings{magar2022,
+  author = {Inbal Magar and Roy Schwartz},
+  title = {{Data Contamination: From Memorization to Exploitation}},
+  booktitle = {Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers)},
+  pages = {157--165},
+  year = {2022},
+  note = {\href{https://arxiv.org/abs/2203.08242}{arXiv:2203.08242}.
+          \par\smallskip They pre-train BERT on Wikipedia and labeled task data, then fine-tune it for classification. A model can remember the label for an item it saw during pre-training without gaining an accuracy advantage on that item after fine-tuning.
+          \par\smallskip Magar and Schwartz often see memorization without later exploitation. Kocyigit and Yildirim see almost no gap at the end of continued pre-training, then a gap after post-training.}
+}
+
+@misc{yang2023,
+  author = {Shuo Yang and Wei-Lin Chiang and Lianmin Zheng and Joseph E. Gonzalez and Ion Stoica},
+  title = {{Rethinking Benchmark and Contamination for Language Models with Rephrased Samples}},
+  howpublished = {\href{https://arxiv.org/abs/2311.04850}{arXiv:2311.04850}},
+  year = {2023},
+  note = {\par\smallskip Fine-tuning on rewritten test items raises scores on benchmarks including GSM8K and HumanEval. An n-gram overlap check can miss those rewrites even when the model benefits from them.
+          \par\smallskip Our paper cites this result and then studies the easier leak, verbatim copies written in the evaluation prompt. A string filter would catch those.}
+}
+
+@misc{jiang2024,
+  author = {Minhao Jiang and Ken Ziyu Liu and Ming Zhong and Rylan Schaeffer and Siru Ouyang and Jiawei Han and Sanmi Koyejo},
+  title = {{Investigating Data Contamination for Pre-training Language Models}},
+  howpublished = {\href{https://arxiv.org/abs/2401.06059}{arXiv:2401.06059}},
+  year = {2024},
+  note = {\par\smallskip They train GPT-2 from scratch and add test inputs either alone or with prompts and answers. Including the answers generally raises scores more. On several tasks, scores rise with the first few repetitions and fall when the same items appear too often.
+          \par\smallskip This is the from-scratch version of the experiment our paper could not afford, and it stops before SFT and RL. Our paper uses exactly five copies, and Jiang et al.\ suggest that the count can change the result.}
+}
+
+@misc{chu2025,
+  author = {Tianzhe Chu and Yuexiang Zhai and Jihan Yang and Shengbang Tong and Saining Xie and Dale Schuurmans and Quoc V. Le and Sergey Levine and Yi Ma},
+  title = {{SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training}},
+  howpublished = {\href{https://arxiv.org/abs/2501.17161}{arXiv:2501.17161}},
+  year = {2025},
+  note = {\par\smallskip They compare SFT and RL on a card-game arithmetic task and a navigation task. When the rules or visual conditions change at test time, RL holds up better than SFT.
+          \par\smallskip Chu et al.\ change a rule or a visual condition. The 2026 paper is the one that asks whether RL's generalization includes generalizing from a leak.}
+}
+
+@inproceedings{kocyigit2025,
+  author = {Muhammed Yusuf Kocyigit and Eleftheria Briakou and Daniel Deutsch and Jiaming Luo and Colin Cherry and Markus Freitag},
+  title = {{Overestimation in LLM Evaluation: A Controlled Large-Scale Study on Data Contamination's Impact on Machine Translation}},
+  booktitle = {Proceedings of the 42nd International Conference on Machine Learning},
+  year = {2025},
+  note = {\href{https://arxiv.org/abs/2501.18771}{arXiv:2501.18771}.
+          \par\smallskip They insert translation test data into pre-training at different times, frequencies, and formats. When the leak contains both sides of a translation pair, score inflation reaches about 30 BLEU points on the 8B model. They also evaluate on a later WMT test set to see whether the improvement carries over.
+          \par\smallskip Our paper keeps the twin and the second-test check, then moves them to math and code and adds post-training. The second test here is also stronger than GSMPlus, because WMT 2024 is a later set, not a rewrite of the leaked one.}
+}
+
+@misc{wu2025,
+  author = {Mingqi Wu and Zhihao Zhang and Qiaole Dong and Zhiheng Xi and Jun Zhao and Senjie Jin and Xiaoran Fan and Yuhao Zhou and Huijie Lv and Ming Zhang and Yanwei Fu and Qin Liu and Songyang Zhang and Qi Zhang},
+  title = {{Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination}},
+  howpublished = {\href{https://arxiv.org/abs/2507.10532}{arXiv:2507.10532}},
+  year = {2025},
+  note = {\par\smallskip Some Qwen2.5 models can complete public math benchmark questions from partial prompts. On freshly generated arithmetic problems, correct rewards produce steady gains while random or incorrect rewards give inconsistent results.
+          \par\smallskip ``Non-instruction-tuned'' only rules out an earlier fine-tune. It does not mean the pre-training corpus was clean. Gemma is the part of the study Wu et al.\ do not speak to.}
+}
